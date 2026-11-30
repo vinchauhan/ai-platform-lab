@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Serving Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbfa,#0f1115);--ink:light-dark(#1b1d21,#e3e5ea);--mut:light-dark(#62666f,#8d929c);--pale:light-dark(#f1f2f0,#171a20);--line:light-dark(#dcddd9,#2a2e36);--cob:light-dark(#2457c5,#6b9bff);--warn:light-dark(#9a5b00,#e0a33a);--bad:light-dark(#c2272f,#f0646b);--good:var(--cob)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+.mono,.big,output,time,.clock,.kpi .big,.m em,.reps,.feed span{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+a{color:var(--cob)}
+.top{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;padding:14px max(3vw,14px) 10px;border-bottom:1px solid var(--line)}
+.top h1{margin:0;font:600 18px "JetBrains Mono",ui-monospace,monospace}
+.top .ver{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:3px;padding:0 5px}
+.top nav{margin-left:auto;display:flex;gap:14px;font-size:14px}
+.intro{padding:10px max(3vw,14px) 0;color:var(--mut);max-width:95ch;margin:0}
+.bar0{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px max(3vw,14px)}
+button,select{font:inherit;color:var(--ink)}
+.btn{min-height:40px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:14px}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn.on{border-color:var(--cob);color:var(--cob);font-weight:600}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cob);outline-offset:2px}
+.clock{margin-left:auto;color:var(--mut);white-space:nowrap;font-size:13px}
+.presets{display:flex;gap:0;overflow-x:auto;padding:0 max(3vw,14px);border-bottom:1px solid var(--line)}
+.presets .btn{flex:none;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;min-height:42px}
+.presets .btn.on{border-bottom-color:var(--cob)}
+.note{margin:10px max(3vw,14px) 0;color:var(--mut);max-width:95ch;font-size:14px}
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;padding:14px max(3vw,14px) 30px;max-width:1500px}
+@media(min-width:1040px){.main{grid-template-columns:330px minmax(0,1fr)}.side{grid-column:1;grid-row:1/3;position:sticky;top:10px;align-self:start;max-height:calc(100vh - 20px);overflow:auto;padding-right:6px}.stage,.lower{grid-column:2}}
+.diag{border-radius:4px;padding:10px 12px;font-size:14.5px;border-left:3px solid var(--cob);background:var(--pale);margin-bottom:14px}
+.diag.w{border-color:var(--warn)}.diag.b{border-color:var(--bad)}
+.diag b{font:600 13px "JetBrains Mono",monospace;margin-right:8px;color:var(--mut)}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr) 22px) minmax(0,2.3fr);gap:0;align-items:start}
+.arr{display:flex;align-items:center;justify-content:center;color:var(--cob);font-weight:700;font-size:18px}
+.arr::before{content:"→"}
+.node{background:var(--pale);border:1px solid var(--line);border-radius:4px;padding:10px;transition:border-color .3s}
+.node.w{border-color:var(--warn)}.node.b{border-color:var(--bad)}
+.node h3{margin:0 0 4px;font:600 12px "JetBrains Mono",monospace;color:var(--mut);text-transform:lowercase}
+.big{font-size:22px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.node .s{font-size:13px;color:var(--mut);margin-top:4px}
+.scaler{grid-column:1/-1;margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.scaler h3{margin:0}.scaler b,.scaler span{font-size:13px}
+.reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:8px}
+.rep{background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:7px;font-size:12px}
+.rep.start{border-style:dashed}.rep.drain{opacity:.55}.rep.hot{border-color:var(--bad)}
+.rep .h{display:flex;justify-content:space-between;gap:4px;font-weight:600;margin-bottom:4px}
+.rep .h span{font-weight:500;color:var(--mut)}
+.m{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px;align-items:center;margin:3px 0}
+.m em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mut)}
+.tr{height:8px;border-radius:4px;background:var(--pale);overflow:hidden}
+.tr i{display:block;height:100%;background:var(--cob);transition:width .3s}
+.tr i.w{background:var(--warn)}.tr i.b{background:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:16px 0}
+.kpi{border-top:2px solid var(--line);padding:6px 2px}
+.kpi.w{border-color:var(--warn)}.kpi.b{border-color:var(--bad)}.kpi.g{border-color:var(--cob)}
+.kpi span{display:block;font-size:13px;color:var(--mut)}
+.kpi .big{font-size:clamp(18px,2vw,22px);white-space:nowrap}
+.kpi small{color:var(--mut);font-size:12.5px}
+.lower{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px}
+@media(max-width:860px){.lower{grid-template-columns:minmax(0,1fr)}}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:600px){.charts{grid-template-columns:minmax(0,1fr)}}
+.ch h3{margin:0;font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.ch h3 em{font-style:normal;color:var(--mut);font-weight:400;font-family:"JetBrains Mono",monospace}
+.fig{position:relative;min-height:150px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.lg{font-size:12px;color:var(--mut)}
+.feed h2,.side h2,.about h2{font-size:15px;margin:0 0 8px}
+.feed ol{list-style:none;margin:0;padding:0;max-height:430px;overflow:auto}
+.feed li{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.arr{align-self:stretch}.feed time{color:var(--mut);font-variant-numeric:tabular-nums;font-size:12.5px;padding-top:2px}
+.feed li.b{color:var(--bad)}.feed li.w{color:var(--warn)}
+.feed li.b span,.feed li.w span{color:var(--ink)}
+.feed li.b time::before,.feed li.w time::before{content:"● "}
+.side fieldset{border:0;border-top:1px solid var(--line);margin:0 0 6px;padding:10px 0 4px}
+.side legend{font:600 12px "JetBrains Mono",monospace;color:var(--mut);padding-right:8px;text-transform:lowercase}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:10px 0 12px}
+.ctl .lab{font-size:13.5px}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--cob);font-weight:600;white-space:nowrap}
+.ctl input,.ctl select{grid-column:1/-1}
+.ctl input[type=range]{width:100%;height:28px;accent-color:var(--cob)}
+.ctl select{min-height:44px;border-radius:4px;border:1px solid var(--line);background:var(--bg);padding:0 8px;font-size:16px}
+.ctl small{grid-column:1/-1;color:var(--mut);font-size:12.5px;line-height:1.4}
+.ctl[hidden]{display:none}
+.about{padding:22px max(3vw,14px);border-top:1px solid var(--line);max-width:100ch;font-size:14.5px}.about pre{background:var(--pale);border:1px solid var(--line);border-radius:4px;padding:10px;font:12.5px/1.6 "JetBrains Mono",monospace;overflow-x:auto}.about li{margin:3px 0}footer{padding:16px max(3vw,14px) 30px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line);max-width:110ch}
+#probe{position:absolute;width:0;height:0;overflow:hidden}
+@media(max-width:760px){.flow{grid-template-columns:minmax(0,1fr)}.arr{height:22px}.arr::before{content:"↓"}.scaler{margin-top:0}.scaler::before{content:"↺ watches replicas, sets replica count";display:block;width:100%;color:var(--cob);font-size:12.5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>llm-serving-lab</h1><span class="ver">v0.1</span>
+<nav><a href="#about">how it works</a><a id="repo" href="#about" hidden>source</a></nav>
+</header>
+<p class="intro">A toy discrete-event model of a vLLM fleet on Kubernetes. I built it while working through AI platform engineering, because I wanted to see why the queue blows up instead of just reading about it. Change a knob and watch what breaks.</p>
+<div class="bar0">
+<button class="btn pri" id="play">Pause</button>
+<button class="btn" data-sp="1">1x</button><button class="btn on" data-sp="5">5x</button><button class="btn" data-sp="20">20x</button>
+<button class="btn" id="spike">Spike x3</button>
+<button class="btn" id="reset">Reset</button>
+<span class="clock" id="clock">t=0:00</span>
+</div>
+<nav class="presets" id="presets" aria-label="Scenarios"></nav>
+<p class="note" id="pnote"></p>
+
+<main class="main">
+<section class="stage">
+<div class="diag" id="diag"><b>status</b><span></span></div>
+<div class="flow">
+<div class="node" id="nT"></div><div class="arr"></div>
+<div class="node" id="nG"></div><div class="arr"></div>
+<div class="node" id="nR"></div><div class="arr"></div>
+<div class="node" id="nP"><h3 id="pH"></h3><div class="s" id="pS"></div><div class="reps" id="reps"></div></div>
+<div class="node scaler" id="nA"></div>
+</div>
+<div class="kpis" id="kpis"></div>
+</section>
+
+<aside class="side" id="side"><h2>Knobs</h2></aside>
+
+<section class="lower">
+<div>
+<div class="charts">
+<div class="ch"><h3>pending <em id="v0"></em></h3><div class="fig"><canvas id="c0"></canvas></div></div>
+<div class="ch"><h3>ttft p95 (s) <em id="v1"></em></h3><div class="fig"><canvas id="c1"></canvas></div><div class="lg">dashed = SLO</div></div>
+<div class="ch"><h3>replicas <em id="v2"></em></h3><div class="fig"><canvas id="c2"></canvas></div><div class="lg">solid = ready, dashed = desired</div></div>
+<div class="ch"><h3>kv cache / gpu busy (%) <em id="v3"></em></h3><div class="fig"><canvas id="c3"></canvas></div><div class="lg">solid = kv used, dashed = gpu busy</div></div>
+</div>
+<p class="lg">x axis: last 5 sim minutes</p>
+</div>
+<div class="feed"><h2>Event log</h2><ol id="feed"></ol></div>
+</section>
+</main>
+
+<section class="about" id="about">
+<h2>How the model works</h2>
+<p>Each replica runs a loop of engine steps, loosely following vLLM's scheduler:</p>
+<ol>
+<li>Admit waiting requests while the batch is under <code>max_num_seqs</code> and there are free KV blocks.</li>
+<li>Spend the <code>max_num_batched_tokens</code> budget on decode first (1 token per running seq), then prefill chunks.</li>
+<li>Advance the clock by the step time below.</li>
+<li>If KV overflows during decode, preempt the newest request (recompute mode). It goes back to the front of the queue.</li>
+</ol>
+<pre>step_time = 4ms
+          + weight_bytes / (mem_bw * 0.75)
+          + kv_tokens * kv_bytes_per_token / (mem_bw * 0.75)
+          + prefill_tokens * 2 * params / (fp16_flops * 0.45)
+
+kv_capacity = (gpu_mem * gpu_memory_utilization - weights - 1.5GB) / kv_bytes_per_token
+
+hpa: desired = ceil(ready * metric / target), 10% tolerance,
+     15s sync, 120s scale-down stabilization</pre>
+<p>Prefix cache: hit probability is about 0.92 with prefix-aware routing and 0.92/N otherwise. A hit skips that part of prefill and shares most of its KV blocks.</p>
+<p><b>Not modeled:</b> tensor parallelism, prefill/decode disaggregation, speculative decoding, LoRA adapters, network hops, real tokenizer lengths. GPU prices are rough on-demand numbers.</p>
+<p><b>Next:</b> calibrate the step times against my GKE runs (L4 + vLLM), add P/D disaggregation, and export a scenario as JSON.</p>
+</section>
+<footer>Vineet Chauhan · toy model, not a benchmark · feedback welcome</footer>
+<span id="probe"></span>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const GPUS={L4:{name:'L4 24GB',mem:24,bw:300,tf:121,cost:0.85},A100:{name:'A100 80GB',mem:80,bw:2039,tf:312,cost:4.0},H100:{name:'H100 80GB',mem:80,bw:3350,tf:989,cost:11}};
+const MODELS={'8b':{name:'8B · FP16',w:16,kv:131072,fl:16e9},'8bq':{name:'8B · AWQ INT4',w:5.5,kv:131072,fl:16e9},'70b':{name:'70B · FP8',w:70,kv:327680,fl:140e9}};
+const DEF={rps:2.5,calls:1,P:600,O:200,prefix:30,gpu:'L4',model:'8b',seqs:64,btok:2048,util:0.9,router:'least',scaler:'queue',tq:5,tp:80,minR:2,maxR:8,cold:180,maxQ:600,timeout:30,slo:2};
+const SIG={off:'Off (fixed replicas)',gpu:'HPA on GPU utilization',queue:'KEDA on queue depth',kv:'HPA on KV-cache usage'};
+const ROUT={rr:'Round robin',least:'Least loaded',prefix:'Prefix-aware (KV-cache aware)'};
+const CTRL=[
+{g:'Traffic',k:'rps',l:'Requests / sec',min:0.2,max:12,step:0.2,h:'Poisson arrivals at the gateway.'},
+{k:'calls',l:'LLM calls per request',min:1,max:8,step:1,h:'1 = chat. >1 = agent loop, sequential, context grows each step.'},
+{k:'P',l:'Prompt tokens',min:100,max:8000,step:100,h:'Drives prefill compute and KV per request.'},
+{k:'O',l:'Output tokens',min:20,max:1000,step:10,h:'Longer outputs hold batch slots and KV longer.'},
+{k:'prefix',l:'Shared prefix',min:0,max:90,step:5,u:'%',h:'Part of the prompt reused across requests (system prompt, same doc).'},
+{g:'vLLM',k:'gpu',l:'GPU',opts:Object.fromEntries(Object.entries(GPUS).map(([k,v])=>[k,v.name+' (~$'+v.cost+'/hr)'])),h:'BW sets decode speed, FLOPS set prefill, memory sets KV room.'},
+{k:'model',l:'Model',opts:Object.fromEntries(Object.entries(MODELS).map(([k,v])=>[k,v.name])),h:'Whatever memory weights leave becomes KV cache.'},
+{k:'seqs',l:'max_num_seqs',min:8,max:256,step:8,h:''},
+{k:'btok',l:'max_num_batched_tokens',min:512,max:8192,step:512,h:'Per-step token budget (chunked prefill).'},
+{k:'util',l:'gpu_memory_utilization',min:0.5,max:0.95,step:0.05,h:''},
+{g:'Routing',k:'router',l:'Router policy',opts:ROUT,h:''},
+{g:'Autoscaling',k:'scaler',l:'Scaling signal',opts:SIG,h:'15s sync, 120s scale-down window.'},
+{k:'tq',l:'Target pending / replica',min:1,max:30,step:1,h:''},
+{k:'tp',l:'Target %',min:40,max:100,step:5,u:'%',h:''},
+{k:'minR',l:'Min replicas',min:1,max:8,step:1,h:''},
+{k:'maxR',l:'Max replicas',min:1,max:16,step:1,h:''},
+{k:'cold',l:'Cold start',min:10,max:600,step:10,u:'s',h:'Node provision + image pull + weight load.'},
+{g:'Gateway / SLO',k:'maxQ',l:'Max pending before 429',min:50,max:2000,step:50,h:''},
+{k:'timeout',l:'Client timeout',min:5,max:120,step:5,u:'s',h:'Dropped if no first token by then.'},
+{k:'slo',l:'TTFT SLO',min:0.5,max:10,step:0.5,u:'s',h:''}];
+const PRESETS=[
+{name:'steady',note:'Baseline chat load that 2 L4 replicas can handle. Push requests/sec up until the queue starts growing.',set:{}},
+{name:'spike',note:'3x traffic for 60s starting at t=0:20. The autoscaler reacts in 15s but pods take 180s, so most of the new capacity shows up after the burst is over.',set:{},spike:1},
+{name:'long-context',note:'6k token prompts on L4. Only ~4 requests fit in KV per replica, so you get preemptions. Try A100 or the INT4 model.',set:{P:6000,O:300,rps:1,prefix:10,maxR:6}},
+{name:'agent loop',note:'Each request is a 6-step agent loop and the context grows every step. Look at end-to-end p95, not TTFT.',set:{rps:0.6,calls:6,P:1500,O:250}},
+{name:'prefix routing',note:'4 fixed replicas, 70% of a 3k prompt is shared. Round robin keeps every cache cold. Flip the router to prefix-aware and compare hit rate and TTFT.',set:{rps:2.5,P:3000,O:150,prefix:70,router:'rr',scaler:'off',minR:4}},
+{name:'gpu util hpa',note:'HPA on GPU utilization. It reads ~100% whenever anything is running, so it scales to max at light load. Watch the cost, then switch to queue depth.',set:{scaler:'gpu',tp:80,rps:2}},
+{name:'warm pool',note:'Same spike with 30s cold start (preloaded image, warm nodes) and min 3 replicas. Compare failures with the spike scenario.',set:{cold:30,minR:3},spike:1}];
+
+let cfg={...DEF},S,playing=true,speed=5,feedDirty=true,pIdx=0;
+const fmtK=n=>n>=1000?(n/1000).toFixed(n>=1e4?0:1)+'k':String(Math.round(n));
+const mmss=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const expo=l=>-Math.log(1-Math.random())/Math.max(l,1e-6);
+const jit=x=>Math.max(16,Math.round(x*(0.6+0.8*Math.random())));
+const pct=(a,p)=>{if(!a.length)return 0;a.sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.floor(p*a.length))]};
+const kvCap=()=>{const G=GPUS[cfg.gpu],M=MODELS[cfg.model];return Math.max(0,Math.floor((G.mem*cfg.util-M.w-1.5)*1e9/M.kv))};
+const ready=()=>S.reps.filter(r=>r.state==='ready');
+const active=()=>S.reps.filter(r=>r.state!=='drain');
+const pending=()=>S.gw.length+S.reps.reduce((a,r)=>a+r.wait.length,0);
+const rate=()=>cfg.rps*(S.now<S.spikeUntil?3:1);
+
+function log(key,msg,lvl='i',cd=20){if((S.cool[key]??-1e9)>S.now-cd)return;S.cool[key]=S.now;S.log.unshift({t:S.now,msg,lvl});if(S.log.length>40)S.log.length=40;feedDirty=true}
+function addRep(warm){const r={id:++S.rid,state:warm?'ready':'start',readyAt:S.now+(warm?0:cfg.cold),clock:S.now,wait:[],run:[],kv:0,busy:0,util:0,pre:0};S.reps.push(r);return r}
+function reset(spike){
+  S={now:0,reps:[],gw:[],rid:0,rr:0,tt:[],done:[],fails:[],tok:0,series:[],cost:0,cph:0,lastHigh:0,nextScale:15,nextSample:1,nextTO:0.5,spikeUntil:-1,spikeAt:spike?20:0,log:[],cool:{},lastPre:-99,hits:0,looks:0,hD:0,lD:0,metric:0,want:cfg.minR,reqDone:0,cur:{pend:0,p95:0,e2e:0,tok:0,ready:0,total:0,kv:0,util:0,fail:0,done:0}};
+  for(let i=0;i<cfg.minR;i++)addRep(true);
+  S.nextArr=expo(rate());feedDirty=true;
+  log('start','start: '+cfg.minR+' warm replica'+(cfg.minR>1?'s':'')+', '+GPUS[cfg.gpu].name+', '+MODELS[cfg.model].name,'i',0);
+}
+function arrive(){
+  if(pending()>=cfg.maxQ){S.fails.push(S.now);log('rej','gateway: 429, pending >= '+cfg.maxQ,'b',15);return}
+  const task={born:S.now,step:1};send(task,jit(cfg.P));
+}
+function send(task,P){route({task,P,O:jit(cfg.O),gen:0,pre:0,cached:0,alloc:0,arr:S.now,ft:0})}
+function route(q){
+  const rs=ready();if(!rs.length){S.gw.push(q);return}
+  const r=cfg.router==='rr'?rs[S.rr++%rs.length]:rs.reduce((a,b)=>(b.wait.length+b.run.length)<(a.wait.length+a.run.length)?b:a);
+  if(cfg.prefix>0){S.looks++;const hr=cfg.router==='prefix'?0.92:0.92/rs.length;if(Math.random()<hr){q.cached=Math.floor(q.P*cfg.prefix/100);S.hits++}}
+  r.wait.push(q);
+}
+function finish(r,q,t){
+  r.kv-=q.alloc+q.gen;S.reqDone++;
+  if(q.task.step<cfg.calls){q.task.step++;send(q.task,q.P+q.gen+150)}
+  else S.done.push({t,e2e:t-q.task.born});
+}
+function iter(r,cap){
+  const G=GPUS[cfg.gpu],M=MODELS[cfg.model];
+  while(r.wait.length&&r.run.length<cfg.seqs){
+    const q=r.wait[0],need=q.P-Math.floor(q.cached*0.8)+q.gen;
+    if(need>cap){if(!r.run.length){r.wait.shift();S.fails.push(S.now);log('big'+r.id,'r'+r.id+': request needs '+fmtK(need)+' tok of KV, capacity is '+fmtK(cap)+'. rejected','b');continue}break}
+    if(r.kv+need>cap)break;
+    r.wait.shift();q.alloc=need-q.gen;r.kv+=need;q.pre=Math.max(q.pre,q.cached);r.run.push(q);
+  }
+  if(!r.run.length)return 0;
+  let budget=cfg.btok,pf=0;const dec=r.run.filter(q=>q.pre>=q.P);budget-=dec.length;
+  for(const q of r.run){if(q.pre<q.P&&budget>0){const c=Math.min(q.P-q.pre,budget);q.pre+=c;budget-=c;pf+=c;if(q.pre>=q.P)dec.push(q)}}
+  const bw=G.bw*0.75e9,t=0.004+M.w*1e9/bw+r.kv*M.kv/bw+pf*M.fl/(G.tf*0.45e12),end=r.clock+t,fin=[];
+  for(const q of dec){q.gen++;r.kv++;S.tok++;if(!q.ft){q.ft=end;S.tt.push({t:end,v:end-q.arr})}if(q.gen>=q.O)fin.push(q)}
+  if(fin.length){r.run=r.run.filter(q=>!fin.includes(q));fin.forEach(q=>finish(r,q,end))}
+  let n=0;
+  while(r.kv>cap&&r.run.length>1){const v=r.run.pop();r.kv-=v.alloc+v.gen;v.P+=v.gen;v.O=Math.max(1,v.O-v.gen);v.gen=0;v.pre=0;v.cached=0;r.wait.unshift(v);r.pre++;n++}
+  if(n){S.lastPre=S.now;log('pre'+r.id,'r'+r.id+': kv full ('+fmtK(cap)+' tok), preempted '+n+', will recompute prefill','b',15)}
+  return t;
+}
+function timeouts(){
+  const lim=S.now-cfg.timeout;let n=0;const keep=q=>{if(!q.ft&&q.arr<lim){n++;return false}return true};
+  S.gw=S.gw.filter(keep);for(const r of S.reps)r.wait=r.wait.filter(keep);
+  if(n){for(let i=0;i<n;i++)S.fails.push(S.now);log('to',n+' timed out (no first token after '+cfg.timeout+'s)','b',10)}
+}
+function metric(){
+  const rs=ready();if(!rs.length)return 0;
+  if(cfg.scaler==='queue')return pending()/rs.length;
+  if(cfg.scaler==='gpu')return rs.reduce((a,r)=>a+r.util,0)/rs.length*100;
+  const c=kvCap()||1;return rs.reduce((a,r)=>a+r.kv/c,0)/rs.length*100;
+}
+const tgt=()=>cfg.scaler==='queue'?cfg.tq:cfg.tp;
+const mtxt=v=>cfg.scaler==='queue'?v.toFixed(1)+' q/replica':Math.round(v)+'%';
+function scale(){
+  const act=active(),rs=act.filter(r=>r.state==='ready');let want=act.length;
+  if(cfg.scaler==='off')want=cfg.minR;
+  else{S.metric=metric();const ratio=S.metric/tgt();if(rs.length&&Math.abs(ratio-1)>0.1)want=Math.ceil(rs.length*ratio);if(want<act.length&&want>=rs.length&&act.length>rs.length)want=act.length;want=Math.max(cfg.minR,Math.min(cfg.maxR,want))}
+  S.want=want;
+  if(want>act.length){for(let i=act.length;i<want;i++)addRep(false);S.lastHigh=S.now;
+    log('scale'+S.now,cfg.scaler==='off'?'replicas set to '+want+', ready in ~'+cfg.cold+'s':'autoscaler: '+mtxt(S.metric)+' vs target '+mtxt(tgt())+', scale '+act.length+' → '+want+', ready in ~'+cfg.cold+'s','w',0)}
+  else if(want<act.length){
+    if(cfg.scaler==='off'||S.now-S.lastHigh>=120){
+      const c=act.slice().sort((a,b)=>((a.state==='start')?-1:0)-((b.state==='start')?-1:0)||(a.run.length+a.wait.length)-(b.run.length+b.wait.length)).slice(0,act.length-want);
+      for(const r of c){if(r.state==='start')S.reps=S.reps.filter(x=>x!==r);else{r.state='drain';S.gw.push(...r.wait);r.wait=[]}}
+      log('down'+S.now,'autoscaler: scale down '+act.length+' → '+want+' (draining)','i',0)}
+  }else S.lastHigh=S.now;
+}
+function sample(){
+  const t=S.now,cap=kvCap()||1,rs=ready();
+  for(const r of S.reps){r.util=Math.min(1,r.busy);r.busy=0}
+  S.tt=S.tt.filter(x=>x.t>t-30);S.fails=S.fails.filter(x=>x>t-60);S.done=S.done.filter(x=>x.t>t-60);
+  S.hD=S.hD*0.9+S.hits;S.lD=S.lD*0.9+S.looks;S.hits=S.looks=0;
+  const row={t,pend:pending(),p95:pct(S.tt.map(x=>x.v),0.95),e2e:pct(S.done.map(x=>x.e2e),0.95),tok:S.tok,ready:rs.length,total:active().length,
+    kv:rs.length?rs.reduce((a,r)=>a+r.kv/cap,0)/rs.length*100:0,util:rs.length?rs.reduce((a,r)=>a+r.util,0)/rs.length*100:0,fail:S.fails.length,done:S.done.length};
+  S.tok=0;S.series.push(row);if(S.series.length>400)S.series.shift();S.cur=row;
+  for(const r of rs){if(r.run.length>=cfg.seqs&&r.wait.length&&r.kv/cap<0.7)log('cap'+r.id,'r'+r.id+': batch full at max_num_seqs='+cfg.seqs+', kv only '+Math.round(r.kv/cap*100)+'% used','w',40)}
+  if(row.p95>cfg.slo&&S.tt.length>3)log('slo','ttft p95 '+row.p95.toFixed(1)+'s > slo '+cfg.slo+'s ('+(row.pend>rs.length*2?'queueing':'slow prefill')+')','w',40);
+  if(cfg.scaler==='gpu'&&row.util>95&&row.pend<rs.length)log('gpu','gpu busy ~100% with an empty queue, hpa is over-scaling','w',60);
+}
+function step(dt){
+  S.now+=dt;
+  if(S.spikeAt&&S.now>=S.spikeAt){S.spikeAt=0;startSpike()}
+  while(S.nextArr<=S.now){arrive();S.nextArr+=expo(rate())}
+  for(const r of S.reps)if(r.state==='start'&&S.now>=r.readyAt){r.state='ready';r.clock=S.now;log('up'+r.id,'r'+r.id+': ready','i',0)}
+  if(S.gw.length&&ready().length){const g=S.gw;S.gw=[];g.forEach(route)}
+  const cap=kvCap();
+  for(const r of S.reps){if(r.state==='start')continue;let n=0;while(r.clock<S.now&&n<80){const t=iter(r,cap);if(!t){r.clock=S.now;break}r.clock+=t;r.busy+=t;n++}}
+  S.reps=S.reps.filter(r=>!(r.state==='drain'&&!r.run.length&&!r.wait.length));
+  S.cph=S.reps.length*GPUS[cfg.gpu].cost;S.cost+=S.cph*dt/3600;
+  if(S.now>=S.nextTO){S.nextTO=S.now+0.5;timeouts()}
+  if(S.now>=S.nextScale){S.nextScale=S.now+15;scale()}
+  if(S.now>=S.nextSample){S.nextSample+=1;sample()}
+}
+function startSpike(){S.spikeUntil=S.now+60;log('spike'+S.now,'spike: '+(cfg.rps*3).toFixed(1)+' req/s for 60s','w',0)}
+
+/* ---------- rendering ---------- */
+const probe=$('#probe');
+const col=v=>{probe.style.color='var('+v+')';return getComputedStyle(probe).color};
+function lvlOf(v,w,b){return v>=b?'b':v>=w?'w':''}
+function diag(){
+  const c=S.cur,cap=kvCap(),rs=ready(),st=S.reps.filter(r=>r.state==='start').length;
+  const atMax=cfg.scaler==='off'||c.total>=cfg.maxR;let l='',m;
+  if(cap<3000){l='b';m='Weights eat almost all GPU memory. Only '+fmtK(cap)+' tok of KV per replica. Needs a bigger GPU or TP across GPUs.'}
+  else if(S.now-S.lastPre<10){l='b';m='KV cache is the bottleneck. Replicas preempt mid-decode and redo prefill. Try lower max_num_seqs, shorter prompts, INT4, or more GPU memory.'}
+  else if(st&&c.pend>Math.max(3,rs.length*cfg.tq)){l='w';m=st+' replica'+(st>1?'s':'')+' still cold-starting. The queue is covering the gap. Cold start matters more than the scaling signal here.'}
+  else if(rs.length&&rs.every(r=>r.run.length>=cfg.seqs)&&c.pend>0){l='w';m='Batch slots are the bottleneck: every replica is at max_num_seqs with KV to spare. Raise max_num_seqs.'}
+  else if(c.pend>Math.max(5,rs.length*cfg.tq)){l=atMax?'b':'w';m=atMax?'Over capacity and at '+(cfg.scaler==='off'?'fixed size':'max replicas')+' ('+c.total+'). Queue grows until timeouts and 429s.':'Over capacity, queue is growing and TTFT with it.'}
+  else if(cfg.scaler==='gpu'&&c.total>=cfg.maxR&&c.pend<rs.length){l='w';m='Over-provisioned. GPU util says 100% but the queue is empty. Scale on queue depth instead.'}
+  else if(c.p95>cfg.slo){l='w';m='No real queue, but prefill alone blows the TTFT SLO. Prefix caching or a faster GPU helps.'}
+  else m='OK. Queue near empty, TTFT within SLO.';
+  const d=$('#diag');d.className='diag '+l;d.lastChild.textContent=m;
+}
+function bar(p,w=70,b=92){return '<div class="tr"><i class="'+lvlOf(p,w,b)+'" style="width:'+Math.min(100,p).toFixed(1)+'%"></i></div>'}
+function render(){
+  $('#clock').textContent='t='+mmss(S.now)+(S.now<S.spikeUntil?' [spike]':'');
+  const c=S.cur,cap=kvCap(),rs=ready(),G=GPUS[cfg.gpu],M=MODELS[cfg.model];
+  const r1=rate();
+  $('#nT').className='node'+(S.now<S.spikeUntil?' w':'');
+  $('#nT').innerHTML='<h3>traffic</h3><div class="big">'+r1.toFixed(1)+'/s</div><div class="s">'+(cfg.calls>1?cfg.calls+' calls each → '+(r1*cfg.calls).toFixed(1)+' calls/s':'req/s')+' · ~'+fmtK(cfg.P)+' in / '+fmtK(cfg.O)+' out</div>';
+  $('#nG').className='node '+(c.fail?'b':lvlOf(c.pend,Math.max(5,rs.length*cfg.tq),cfg.maxQ*0.8));
+  $('#nG').innerHTML='<h3>gateway</h3><div class="big">'+c.pend+'</div><div class="s">pending'+(S.gw.length?' ('+S.gw.length+' unrouted)':'')+' · '+c.fail+' failed/60s</div>';
+  const hr=S.lD>0?Math.round(S.hD/S.lD*100):0;
+  $('#nR').className='node';
+  $('#nR').innerHTML='<h3>router</h3><div class="big">'+(cfg.prefix?hr+'%':'n/a')+'</div><div class="s">'+(cfg.prefix?'prefix cache hits':'no shared prefix')+' · '+cfg.router+' over '+rs.length+'</div>';
+  $('#pH').textContent='vllm · '+G.name+' · '+M.name;
+  $('#pS').textContent=cap<1?'model does not fit':'kv/replica '+fmtK(cap)+' tok, ~'+Math.max(0,Math.floor(cap/(cfg.P+cfg.O)))+' requests';
+  $('#nP').className='node'+(cap<3000?' b':'');
+  $('#reps').innerHTML=S.reps.map(r=>{
+    if(r.state==='start'){const left=Math.max(0,r.readyAt-S.now);return '<div class="rep start"><div class="h">r'+r.id+'<span>booting</span></div><div class="m"><span>boot</span>'+bar((1-left/cfg.cold)*100,101,101)+'<em>'+Math.ceil(left)+'s</em></div></div>'}
+    const kp=cap?r.kv/cap*100:0,bp=r.run.length/cfg.seqs*100;
+    return '<div class="rep '+(r.state==='drain'?'drain':kp>95?'hot':'')+'"><div class="h">r'+r.id+'<span>'+(r.state==='drain'?'draining':'ready')+'</span></div><div class="m"><span>seqs</span>'+bar(bp,90,100)+'<em>'+r.run.length+'</em></div><div class="m"><span>kv</span>'+bar(kp)+'<em>'+Math.round(kp)+'%</em></div><div class="s">q '+r.wait.length+' · preempt '+r.pre+'</div></div>'}).join('');
+  const sc=cfg.scaler!=='off',m=sc?metric():0;
+  $('#nA').className='node scaler'+(sc&&m>tgt()*1.1?' w':'');
+  $('#nA').innerHTML='<h3>autoscaler</h3><b>'+SIG[cfg.scaler]+'</b>'+(sc?'<span class="mono">'+mtxt(m)+' / '+mtxt(tgt())+'</span><span class="mono">desired '+S.want+' ['+cfg.minR+'-'+cfg.maxR+']</span><span class="mono">next sync '+Math.ceil(S.nextScale-S.now)+'s</span>':'<span class="mono">fixed '+cfg.minR+'</span>')+'<span class="mono">cold start '+cfg.cold+'s</span>';
+  const perK=c.done>0?S.cph/(c.done*60)*1000:0;
+  const K=[
+    ['pending',c.pend,'all queues',lvlOf(c.pend,Math.max(5,rs.length*cfg.tq),cfg.maxQ*0.5)],
+    ['ttft p95',c.p95.toFixed(2)+'s','slo '+cfg.slo+'s',c.p95>cfg.slo*2?'b':c.p95>cfg.slo?'w':'g'],
+    ['e2e p95',c.e2e.toFixed(1)+'s',cfg.calls>1?'full '+cfg.calls+'-step task':'full response',''],
+    ['output tok/s',fmtK(c.tok),'fleet',''],
+    ['replicas',c.ready+'/'+c.total,'ready/desired',c.total>c.ready?'w':''],
+    ['kv used',Math.round(c.kv)+'%','avg ready',lvlOf(c.kv,80,95)],
+    ['failed/60s',c.fail,'429 + timeout + rejected',c.fail?'b':'g'],
+    ['gpu cost','$'+S.cph.toFixed(2)+'/hr',perK?'$'+perK.toFixed(2)+'/1k req':'-','']];
+  $('#kpis').innerHTML=K.map(k=>'<div class="kpi '+k[3]+'"><span>'+k[0]+'</span><div class="big">'+k[1]+'</div><small>'+k[2]+'</small></div>').join('');
+  $('#v0').textContent=c.pend;$('#v1').textContent=c.p95.toFixed(2);$('#v2').textContent=c.ready+' / '+c.total;$('#v3').textContent=Math.round(c.kv)+' / '+Math.round(c.util);
+  const C=col('--cob'),W=col('--warn'),B=col('--bad'),Mu=col('--mut'),L=col('--line');
+  chart('#c0',[{k:'pend',c:C}],{});
+  chart('#c1',[{k:'p95',c:C}],{ref:cfg.slo,refc:B});
+  chart('#c2',[{k:'ready',c:C},{k:'total',c:W,d:1}],{min:4,int:1});
+  chart('#c3',[{k:'kv',c:C},{k:'util',c:Mu,d:1}],{max:100});
+  function chart(id,keys,o){
+    const cv=$(id),w=cv.clientWidth,h=cv.clientHeight,dp=devicePixelRatio||1;if(!w||!h)return;
+    if(cv.width!==Math.round(w*dp)||cv.height!==Math.round(h*dp)){cv.width=Math.round(w*dp);cv.height=Math.round(h*dp)}
+    const x=cv.getContext('2d');x.setTransform(dp,0,0,dp,0,0);x.clearRect(0,0,w,h);
+    const data=S.series.filter(r=>r.t>S.now-300),pl=34,pr=6,pt=8,pb=8,pw=w-pl-pr,ph=h-pt-pb;
+    let mx=o.max||Math.max(o.min||1,o.ref||0,...data.flatMap(r=>keys.map(k=>r[k.k])))*1.15;
+    if(o.int)mx=Math.ceil(mx);
+    x.font='11px Inter,sans-serif';x.fillStyle=Mu;x.strokeStyle=L;x.lineWidth=1;x.textAlign='right';x.textBaseline='middle';
+    for(let i=0;i<=2;i++){const v=mx*i/2,y=pt+ph-ph*i/2;x.beginPath();x.moveTo(pl,y);x.lineTo(w-pr,y);x.stroke();x.fillText(v>=100?Math.round(v):v>=10?v.toFixed(0):v.toFixed(o.int?0:1),pl-5,y)}
+    const X=t=>pl+pw-(S.now-t)/300*pw,Y=v=>pt+ph-Math.min(v,mx)/mx*ph;
+    if(o.ref){x.setLineDash([5,4]);x.strokeStyle=o.refc;x.beginPath();x.moveTo(pl,Y(o.ref));x.lineTo(w-pr,Y(o.ref));x.stroke()}
+    for(const k of keys){x.setLineDash(k.d?[5,4]:[]);x.strokeStyle=k.c;x.lineWidth=2;x.beginPath();data.forEach((r,i)=>i?x.lineTo(X(r.t),Y(r[k.k])):x.moveTo(X(r.t),Y(r[k.k])));x.stroke()}
+    x.setLineDash([]);
+  }
+  if(feedDirty){feedDirty=false;$('#feed').innerHTML=S.log.map(e=>'<li class="'+e.lvl+'"><time>'+mmss(e.t)+'</time><span>'+e.msg+'</span></li>').join('')}
+}
+
+/* ---------- controls ---------- */
+function buildControls(){
+  let h='',open=false;
+  for(const c of CTRL){
+    if(c.g){if(open)h+='</fieldset>';h+='<fieldset><legend>'+c.g+'</legend>';open=true}
+    h+='<label class="ctl" id="w_'+c.k+'"><span class="lab">'+c.l+'</span>'+(c.opts?'<span></span><select id="c_'+c.k+'">'+Object.entries(c.opts).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select>':'<output id="o_'+c.k+'"></output><input type="range" id="c_'+c.k+'" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'">')+(c.h?'<small>'+c.h+'</small>':'')+'</label>';
+  }
+  $('#side').insertAdjacentHTML('beforeend',h+'</fieldset>');
+  for(const c of CTRL){$('#c_'+c.k).addEventListener('input',e=>{
+    const v=c.opts?e.target.value:+e.target.value;cfg[c.k]=v;sync();
+    if(c.k==='minR'&&cfg.minR>cfg.maxR){cfg.maxR=cfg.minR;sync()}
+    if(c.k==='maxR'&&cfg.maxR<cfg.minR){cfg.minR=cfg.maxR;sync()}
+    if(['minR','maxR','scaler'].includes(c.k)){S.nextScale=S.now+0.01}
+    if(c.k==='gpu'||c.k==='model')log('cfg'+S.now,'config: '+MODELS[cfg.model].name+' on '+GPUS[cfg.gpu].name+', kv/replica '+fmtK(kvCap())+' tok','i',0);
+    if(c.k==='router')log('cfg'+S.now,'router: '+ROUT[cfg.router],'i',0);
+  })}
+}
+function sync(){
+  for(const c of CTRL){const el=$('#c_'+c.k);if(String(el.value)!==String(cfg[c.k]))el.value=cfg[c.k];const o=$('#o_'+c.k);if(o)o.textContent=(c.k==='util'?cfg[c.k].toFixed(2):cfg[c.k])+(c.u||'')}
+  $('#w_tq').hidden=cfg.scaler!=='queue';$('#w_tp').hidden=!(cfg.scaler==='gpu'||cfg.scaler==='kv');$('#w_maxR').hidden=cfg.scaler==='off';
+  $('#w_minR').firstChild.textContent=cfg.scaler==='off'?'Replicas':'Min replicas';
+}
+function preset(i){pIdx=i;const p=PRESETS[i];cfg={...DEF,...p.set};sync();reset(p.spike);$('#pnote').textContent=p.note;
+  document.querySelectorAll('#presets .btn').forEach((b,j)=>b.classList.toggle('on',j===i));render()}
+$('#presets').innerHTML=PRESETS.map((p,i)=>'<button class="btn" data-p="'+i+'">'+p.name+'</button>').join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)preset(+b.dataset.p)});
+$('#play').addEventListener('click',()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play'});
+document.querySelectorAll('[data-sp]').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('on',x===b))}));
+$('#spike').addEventListener('click',()=>startSpike());
+$('#reset').addEventListener('click',()=>preset(pIdx));
+buildControls();preset(0);
+if(/\.github\.io$/.test(location.hostname)){const u=location.hostname.split('.')[0],r=location.pathname.split('/').filter(Boolean)[0];const a=$('#repo');a.href='https://github.com/'+u+'/'+(r||u+'.github.io');a.hidden=false}
+let last=performance.now(),lastR=0;
+function frame(ts){const real=Math.min(0.25,Math.max(0,(ts-last)/1000));last=ts;
+  if(playing){let sim=real*speed;while(sim>1e-9){const d=Math.min(0.05,sim);step(d);sim-=d}}
+  if(ts-lastR>200){lastR=ts;diag();render()}
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
