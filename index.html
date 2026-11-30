@@ -96,7 +96,7 @@ button,select{font:inherit;color:var(--ink)}
 <h1>llm-serving-lab</h1><span class="ver">v0.1</span>
 <nav><a href="#about">how it works</a><a id="repo" href="#about" hidden>source</a></nav>
 </header>
-<p class="intro">A toy discrete-event model of a vLLM fleet on Kubernetes. I built it while working through AI platform engineering, because I wanted to see why the queue blows up instead of just reading about it. Change a knob and watch what breaks.</p>
+<p class="intro">A simulation of a vLLM fleet on Kubernetes. I built it because I wanted to see why the queue blows up instead of just reading about it. Change a knob and watch what breaks.</p>
 <div class="bar0">
 <button class="btn pri" id="play">Pause</button>
 <button class="btn" data-sp="1">1x</button><button class="btn on" data-sp="5">5x</button><button class="btn" data-sp="20">20x</button>
@@ -158,7 +158,7 @@ hpa: desired = ceil(ready * metric / target), 10% tolerance,
 <p><b>Not modeled:</b> tensor parallelism, prefill/decode disaggregation, speculative decoding, LoRA adapters, network hops, real tokenizer lengths. GPU prices are rough on-demand numbers.</p>
 <p><b>Next:</b> calibrate the step times against my GKE runs (L4 + vLLM), add P/D disaggregation, and export a scenario as JSON.</p>
 </section>
-<footer>Vineet Chauhan · toy model, not a benchmark · feedback welcome</footer>
+<footer>Vineet Chauhan · simulation model, not a benchmark · feedback welcome</footer>
 <span id="probe"></span>
 
 <script>
